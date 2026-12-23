@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام إدارة خزانات الموظفين | Employee Lockers</title>
+<style>
+:root{--primary:#1f4e78;--primary-light:#2e6da4;--bg:#f4f7fb;--card:#fff;--text:#1c2b3a;--muted:#6b7c93;--border:#e2e8f0;--green:#16a34a;--red:#dc2626;--amber:#d97706}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,Arial,sans-serif}
+body{background:var(--bg);color:var(--text);padding:20px}
+.container{max-width:1250px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:15px;margin-bottom:25px}
+h1{font-size:24px;color:var(--primary)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{cursor:pointer;border:none;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:600;transition:.2s}
+.btn-primary{background:var(--primary);color:#fff}.btn-primary:hover{background:var(--primary-light)}
+.btn-light{background:#fff;color:var(--primary);border:1px solid var(--border)}.btn-light:hover{background:#eef3f9}
+.btn-green{background:#dcfce7;color:var(--green)}.btn-red{background:#fee2e2;color:var(--red)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:15px;margin-bottom:25px}
+.stat{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.05);text-align:center;border-top:4px solid var(--primary)}
+.stat .num{font-size:28px;font-weight:700;color:var(--primary)}
+.stat .label{font-size:13px;color:var(--muted);margin-top:4px}
+.stat.green{border-color:var(--green)}.stat.green .num{color:var(--green)}
+.stat.red{border-color:var(--red)}.stat.red .num{color:var(--red)}
+.stat.amber{border-color:var(--amber)}.stat.amber .num{color:var(--amber)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+input,select,textarea{padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;background:#fff;color:var(--text)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)}
+.toolbar input{flex:1;min-width:200px}
+.table-wrap{background:var(--card);border-radius:12px;overflow:auto;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+table{width:100%;border-collapse:collapse;min-width:900px}
+th{background:var(--primary);color:#fff;padding:12px;font-size:13px;text-align:center;position:sticky;top:0}
+td{padding:10px;border-bottom:1px solid var(--border);text-align:center;font-size:14px}
+tr:hover td{background:#f8fafc}
+.badge{display:inline-block;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.badge.available{background:#dcfce7;color:var(--green)}
+.badge.occupied{background:#fee2e2;color:var(--red)}
+.badge.maintenance{background:#fef3c7;color:var(--amber)}
+.badge.pending{background:#fef3c7;color:var(--amber)}
+.badge.active{background:#dcfce7;color:var(--green)}
+.typ{background:#e0e7ff;color:#3730a3;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.icon-btn{background:none;border:none;padding:5px;font-size:16px;cursor:pointer}
+.empty{text-align:center;padding:40px;color:var(--muted)}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:15px}
+.modal.open{display:flex}
+.modal-box{background:#fff;border-radius:14px;width:100%;max-width:560px;padding:25px;max-height:90vh;overflow:auto}
+.modal-box h2{margin-bottom:18px;color:var(--primary);font-size:20px}
+.field{margin-bottom:14px}
+.field label{display:block;margin-bottom:5px;font-size:13px;font-weight:600;color:var(--muted)}
+.field input,.field select,.field textarea{width:100%}
+.field textarea{resize:vertical;min-height:70px}
+.modal-actions{display:flex;gap:10px;justify-content:flex-start;margin-top:20px;flex-wrap:wrap}
+footer{text-align:center;color:var(--muted);font-size:13px;margin-top:30px;line-height:1.8}
+.hidden{display:none!important}
+/* Login */
+#authScreen{position:fixed;inset:0;background:linear-gradient(135deg,#1f4e78,#2e6da4);display:flex;align-items:center;justify-content:center;z-index:200;padding:20px}
+.auth-box{background:#fff;border-radius:16px;padding:32px;width:100%;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.auth-box h1{text-align:center;margin-bottom:6px;font-size:22px}
+.auth-box p{text-align:center;color:var(--muted);font-size:13px;margin-bottom:22px}
+.auth-box .field{margin-bottom:14px}
+.auth-box button{width:100%;margin-top:6px}
+.auth-error{background:#fee2e2;color:#b91c1c;padding:10px;border-radius:8px;font-size:13px;margin-bottom:12px;display:none}
+.lang-top{position:absolute;top:18px;left:18px}
+.lang-top button{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.4)}
+/* settings */
+.tabs{display:flex;gap:6px;border-bottom:2px solid var(--border);margin-bottom:18px;flex-wrap:wrap}
+.tab{padding:9px 14px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-2px}
+.tab.active{color:var(--primary);border-color:var(--primary)}
+.user-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;font-size:14px;flex-wrap:wrap}
+.user-row .uinfo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.user-row .uacts{display:flex;gap:6px}
+.user-row button{padding:6px 10px;font-size:12px}
+.role-tag{font-size:11px;background:#e0e7ff;color:#3730a3;padding:2px 8px;border-radius:10px}
+.section-title{font-size:15px;font-weight:700;color:var(--primary);margin:18px 0 10px}
+.help-note{font-size:12px;color:var(--muted);background:#f8fafc;padding:10px;border-radius:8px;line-height:1.6;margin-bottom:14px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:#1c2b3a;color:#fff;padding:10px 20px;border-radius:8px;font-size:14px;opacity:0;transition:.3s;z-index:300;pointer-events:none}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(max-width:600px){body{padding:12px}h1{font-size:19px}.stat .num{font-size:22px}.auth-box{padding:24px}}
+@media print{.actions,.toolbar,th:last-child,td:last-child,footer{display:none!important}body{background:#fff}}
+</style>
+</head>
+<body>
+
+<div id="authScreen">
+<div class="lang-top"><button onclick="toggleLang()" id="authLangBtn">English</button></div>
+<div class="auth-box">
+<h1 id="authTitle">🗄️ نظام إدارة الخزانات</h1>
+<p id="authSub">سجّل الدخول للمتابعة</p>
+<div class="tabs" style="justify-content:center">
+<div class="tab active" id="tabLogin" onclick="toggleAuthTab('login')">تسجيل الدخول</div>
+<div class="tab" id="tabRegister" onclick="toggleAuthTab('register')">إنشاء حساب</div>
+</div>
+<div class="auth-error" id="authError"></div>
+
+<div id="loginForm">
+<div class="field"><label id="lblUser">اسم المستخدم</label><input type="text" id="loginUser" autocomplete="username"></div>
+<div class="field"><label id="lblPass">كلمة المرور</label><input type="password" id="loginPass" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"></div>
+<button class="btn-primary" onclick="login()" id="loginBtn">دخول</button>
+</div>
+
+<div id="registerForm" class="hidden">
+<div class="help-note" id="firstAdminNote"></div>
+<div class="field"><label id="lblRegUser">اسم المستخدم</label><input type="text" id="regUser" autocomplete="username"></div>
+<div class="field"><label id="lblRegPass">كلمة المرور</label><input type="password" id="regPass" autocomplete="new-password"></div>
+<div class="field"><label id="lblRegPass2">تأكيد كلمة المرور</label><input type="password" id="regPass2" autocomplete="new-password" onkeydown="if(event.key==='Enter')registerUser()"></div>
+<button class="btn-primary" onclick="registerUser()" id="registerBtn">إنشاء حساب</button>
+</div>
+</div>
+</div>
+
+<div class="container" id="app" style="display:none">
+<header>
+<div>
+<h1 data-i18n="appTitle">🗄️ نظام إدارة خزانات الموظفين</h1>
+<div style="font-size:12px;color:var(--muted);margin-top:4px" id="welcome"></div>
+</div>
+<div class="actions">
+<button class="btn-light" onclick="toggleLang()" id="langBtn">English</button>
+<button class="btn-light" onclick="exportData()" data-i18n="export">⬇️ تصدير نسخة</button>
+<button class="btn-light" onclick="document.getElementById('importFile').click()" data-i18n="import">⬆️ استيراد نسخة</button>
+<input type="file" id="importFile" accept=".json" class="hidden" onchange="importData(event)">
+<button class="btn-light" onclick="window.print()" data-i18n="print">🖨️ طباعة</button>
+<button class="btn-primary" id="settingsBtn" onclick="openSettings()" data-i18n="settings">⚙️ الإعدادات</button>
+<button class="btn-red" onclick="logout()" data-i18n="logout">خروج</button>
+</div>
+</header>
+
+<div class="stats">
+<div class="stat"><div class="num" id="total">0</div><div class="label" data-i18n="total">إجمالي الخزانات</div></div>
+<div class="stat"><div class="num" id="large">0</div><div class="label" data-i18n="large">خزانات كبيرة</div></div>
+<div class="stat"><div class="num" id="small">0</div><div class="label" data-i18n="small">خزانات صغيرة</div></div>
+<div class="stat green"><div class="num" id="available">0</div><div class="label" data-i18n="available">متاحة</div></div>
+<div class="stat red"><div class="num" id="occupied">0</div><div class="label" data-i18n="occupied">مشغولة</div></div>
+<div class="stat amber"><div class="num" id="maintenance">0</div><div class="label" data-i18n="maintenance">تحت الصيانة</div></div>
+</div>
+
+<div class="toolbar">
+<input type="text" id="search" placeholder="🔍 ابحث..." oninput="render()" data-i18n-ph="searchPh">
+<select id="filterStatus" onchange="render()">
+<option value="" data-i18n="allStatus">كل الحالات</option>
+<option value="available" data-i18n="available">متاحة</option>
+<option value="occupied" data-i18n="occupied">مشغولة</option>
+<option value="maintenance" data-i18n="maintenance">تحت الصيانة</option>
+</select>
+<select id="filterType" onchange="render()">
+<option value="" data-i18n="allTypes">كل الأنواع</option>
+<option value="large" data-i18n="largeS">كبير</option>
+<option value="small" data-i18n="smallS">صغير</option>
+</select>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr>
+<th data-i18n="thNum">رقم الخزانة</th><th data-i18n="thType">النوع</th><th data-i18n="thStatus">الحالة</th>
+<th data-i18n="thName">اسم الموظف</th><th data-i18n="thEmp">الرقم الوظيفي</th><th data-i18n="thDept">القسم</th>
+<th data-i18n="thDate">تاريخ التسليم</th><th data-i18n="thNotes">ملاحظات</th><th data-i18n="thAct">إجراءات</th>
+</tr></thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+<footer>
+<div>© 2026 بشير شراح — جميع الحقوق محفوظة</div>
+<div style="font-size:11px" data-i18n="offlineNote">يعمل بدون إنترنت — تُحفظ البيانات تلقائيًا في هذا المتصفح</div>
+</footer>
+</div>
+
+<div class="modal" id="modal">
+<div class="modal-box">
+<h2 id="modalTitle"></h2>
+<input type="hidden" id="lockerId">
+<div class="field"><label data-i18n="fType">نوع الخزانة</label><select id="fType"><option value="" data-i18n="notSet">— غير محدد —</option><option value="large" data-i18n="largeS">كبير</option><option value="small" data-i18n="smallS">صغير</option></select></div>
+<div class="field"><label data-i18n="fStatus">الحالة</label><select id="fStatus"><option value="available" data-i18n="available">متاحة</option><option value="occupied" data-i18n="occupied">مشغولة</option><option value="maintenance" data-i18n="maintenance">تحت الصيانة</option></select></div>
+<div class="field"><label data-i18n="fName">اسم الموظف</label><input type="text" id="fName"></div>
+<div class="field"><label data-i18n="fEmp">الرقم الوظيفي</label><input type="text" id="fEmpId"></div>
+<div class="field"><label data-i18n="fDept">القسم</label><input type="text" id="fDept"></div>
+<div class="field"><label data-i18n="fDate">تاريخ التسليم</label><input type="date" id="fDate"></div>
+<div class="field"><label data-i18n="fNotes">ملاحظات</label><textarea id="fNotes"></textarea></div>
+<div class="modal-actions">
+<button class="btn-primary" onclick="saveLocker()" data-i18n="save">حفظ</button>
+<button class="btn-light" onclick="closeModal()" data-i18n="cancel">إلغاء</button>
+</div>
+</div>
+</div>
+
+<div class="modal" id="settingsModal">
+<div class="modal-box">
+<h2 data-i18n="settingsTitle">⚙️ الإعدادات وإدارة المستخدمين</h2>
+<div class="tabs">
+<div class="tab active" data-tab="add" onclick="switchTab('add')" data-i18n="tabAdd">إضافة مستخدم</div>
+<div class="tab" data-tab="pending" onclick="switchTab('pending')" data-i18n="tabPending">طلبات الاعتماد</div>
+<div class="tab" data-tab="users" onclick="switchTab('users')" data-i18n="tabUsers">المستخدمون</div>
+<div class="tab" data-tab="account" onclick="switchTab('account')" data-i18n="tabAccount">حسابي</div>
+</div>
+
+<div id="tab-add">
+<div class="help-note" data-i18n="addNote">أضف المستخدم هنا، ثم فعّله من تبويب «طلبات الاعتماد». لا يستطيع الدخول قبل اعتماده من المدير الرئيسي.</div>
+<div class="field"><label data-i18n="newUser">اسم المستخدم</label><input type="text" id="newUser"></div>
+<div class="field"><label data-i18n="newPass">كلمة المرور</label><input type="password" id="newPass"></div>
+<div class="field"><label data-i18n="newRole">الصلاحية</label><select id="newRole"><option value="user" data-i18n="roleUser">مستخدم</option><option value="admin" data-i18n="roleAdmin">مدير</option></select></div>
+<button class="btn-primary" onclick="addUser()" data-i18n="addUserBtn">إضافة مستخدم</button>
+</div>
+
+<div id="tab-pending" class="hidden">
+<div class="help-note" data-i18n="pendingNote">المستخدمون الجدد يظهرون هنا بانتظار اعتماد المدير الرئيسي.</div>
+<div id="pendingList"></div>
+</div>
+
+<div id="tab-users" class="hidden">
+<div class="help-note" data-i18n="usersNote">قائمة المستخدمين النشطين. يمكن للمدير الرئيسي إعادة تعيين كلمة المرور أو حذف المستخدم.</div>
+<div id="usersList"></div>
+</div>
+
+<div id="tab-account" class="hidden">
+<div class="field"><label data-i18n="curPass">كلمة المرور الحالية</label><input type="password" id="curPass"></div>
+<div class="field"><label data-i18n="newPass2">كلمة المرور الجديدة</label><input type="password" id="chgPass"></div>
+<button class="btn-primary" onclick="changePassword()" data-i18n="changePassBtn">تغيير كلمة المرور</button>
+</div>
+
+<div class="modal-actions"><button class="btn-light" onclick="closeSettings()" data-i18n="close">إغلاق</button></div>
+</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const LKEY='employee_lockers_v1';
+const UKEY='locker_users_v1';
+const SKEY='locker_session';
+const LANGKEY='locker_lang';
+let lockers=[],users=[],currentUser=null,lang=localStorage.getItem(LANGKEY)||'ar';
+
+const T={
+ar:{appTitle:'🗄️ نظام إدارة خزانات الموظفين',export:'⬇️ تصدير نسخة',import:'⬆️ استيراد نسخة',print:'🖨️ طباعة',settings:'⚙️ الإعدادات',logout:'خروج',total:'إجمالي الخزانات',large:'خزانات كبيرة',small:'خزانات صغيرة',available:'متاحة',occupied:'مشغولة',maintenance:'تحت الصيانة',allStatus:'كل الحالات',allTypes:'كل الأنواع',largeS:'كبير',smallS:'صغير',searchPh:'🔍 ابحث برقم الخزانة أو اسم الموظف أو الرقم الوظيفي...',thNum:'رقم الخزانة',thType:'النوع',thStatus:'الحالة',thName:'اسم الموظف',thEmp:'الرقم الوظيفي',thDept:'القسم',thDate:'تاريخ التسليم',thNotes:'ملاحظات',thAct:'إجراءات',offlineNote:'يعمل بدون إنترنت — تُحفظ البيانات تلقائيًا في هذا المتصفح',fType:'نوع الخزانة',fStatus:'الحالة',fName:'اسم الموظف',fEmp:'الرقم الوظيفي',fDept:'القسم',fDate:'تاريخ التسليم',fNotes:'ملاحظات',save:'حفظ',cancel:'إلغاء',notSet:'— غير محدد —',settingsTitle:'⚙️ الإعدادات وإدارة المستخدمين',tabAdd:'إضافة مستخدم',tabPending:'طلبات الاعتماد',tabUsers:'المستخدمون',tabAccount:'حسابي',addNote:'أضف المستخدم هنا، ثم فعّله من تبويب «طلبات الاعتماد». لا يستطيع الدخول قبل اعتماده من المدير الرئيسي.',pendingNote:'المستخدمون الجدد يظهرون هنا بانتظار اعتماد المدير الرئيسي.',usersNote:'قائمة المستخدمين النشطين. يمكن للمدير الرئيسي إعادة تعيين كلمة المرور أو حذف المستخدم.',newUser:'اسم المستخدم',newPass:'كلمة المرور',newRole:'الصلاحية',roleUser:'مستخدم',roleAdmin:'مدير',addUserBtn:'إضافة مستخدم',curPass:'كلمة المرور الحالية',newPass2:'كلمة المرور الجديدة',changePassBtn:'تغيير كلمة المرور',close:'إغلاق',edit:'تعديل',noResults:'لا توجد نتائج مطابقة',welcome:'مرحبًا',approve:'اعتماد',reject:'رفض',delete:'حذف',reset:'إعادة تعيين',active:'نشط',pending:'بانتظار الاعتماد',noPending:'لا توجد طلبات اعتماد',noUsers:'لا يوجد مستخدمون',loginTitle:'🗄️ نظام إدارة الخزانات',loginSub:'سجّل الدخول للمتابعة',username:'اسم المستخدم',password:'كلمة المرور',loginBtn:'دخول',loginError:'اسم المستخدم أو كلمة المرور غير صحيحة، أو الحساب غير معتمد.',loginHint:'الحساب الرئيسي الافتراضي: admin — كلمة المرور: Admin@2026',copyright:'© 2026 بشير شراح — جميع الحقوق محفوظة',wrongPass:'كلمة المرور الحالية غير صحيحة',passChanged:'تم تغيير كلمة المرور',userExists:'اسم المستخدم موجود مسبقًا',userAdded:'تمت إضافة المستخدم، بانتظار اعتماد المدير',fillFields:'يرجى تعبئة جميع الحقول',userApproved:'تم اعتماد المستخدم',userRejected:'تم رفض الطلب',userDeleted:'تم حذف المستخدم',cannotDelete:'لا يمكن حذف حسابك الحالي',confirmDelete:'هل أنت متأكد من حذف هذا المستخدم؟',onlyAdmin:'هذه الصفحة للمدير فقط',resetPrompt:'أدخل كلمة المرور الجديدة للمستخدم:',resetDone:'تمت إعادة تعيين كلمة المرور',imported:'تم استيراد البيانات بنجاح',invalidFile:'الملف غير صالح',importError:'تعذر قراءة الملف',mainAdmin:'المدير الرئيسي',registerTab:'إنشاء حساب',loginTab:'تسجيل الدخول',regUser:'اسم المستخدم',regPass:'كلمة المرور',regPass2:'تأكيد كلمة المرور',createBtn:'إنشاء حساب',firstAdminNote:'أول حساب يتم إنشاؤه يصبح المدير الرئيسي تلقائيًا، وبعده تحتاج الحسابات الجديدة إلى اعتماده.',regPending:'تم إنشاء الحساب، بانتظار اعتماد المدير الرئيسي.',passMismatch:'كلمتا المرور غير متطابقتين',passShort:'كلمة المرور يجب أن تكون 6 أحرف على الأقل',noAccount:'أنشئ حسابًا جديدًا'},
+en:{appTitle:'🗄️ Employee Lockers System',export:'⬇️ Export Backup',import:'⬆️ Import Backup',print:'🖨️ Print',settings:'⚙️ Settings',logout:'Logout',total:'Total Lockers',large:'Large Lockers',small:'Small Lockers',available:'Available',occupied:'Occupied',maintenance:'Maintenance',allStatus:'All Statuses',allTypes:'All Types',largeS:'Large',smallS:'Small',searchPh:'🔍 Search by locker number, employee name or ID...',thNum:'Locker No.',thType:'Type',thStatus:'Status',thName:'Employee Name',thEmp:'Employee ID',thDept:'Department',thDate:'Handover Date',thNotes:'Notes',thAct:'Actions',offlineNote:'Works offline — data is saved automatically in this browser',fType:'Locker Type',fStatus:'Status',fName:'Employee Name',fEmp:'Employee ID',fDept:'Department',fDate:'Handover Date',fNotes:'Notes',save:'Save',cancel:'Cancel',notSet:'— Not set —',settingsTitle:'⚙️ Settings & User Management',tabAdd:'Add User',tabPending:'Approvals',tabUsers:'Users',tabAccount:'My Account',addNote:'Add a user here, then activate them from the Approvals tab. They cannot log in until approved by the main admin.',pendingNote:'New users appear here awaiting main admin approval.',usersNote:'Active users. The main admin can reset passwords or delete users.',newUser:'Username',newPass:'Password',newRole:'Role',roleUser:'User',roleAdmin:'Admin',addUserBtn:'Add User',curPass:'Current Password',newPass2:'New Password',changePassBtn:'Change Password',close:'Close',edit:'Edit',noResults:'No matching results',welcome:'Welcome',approve:'Approve',reject:'Reject',delete:'Delete',reset:'Reset',active:'Active',pending:'Pending Approval',noPending:'No pending requests',noUsers:'No users',loginTitle:'🗄️ Lockers Management System',loginSub:'Sign in to continue',username:'Username',password:'Password',loginBtn:'Sign In',loginError:'Incorrect username or password, or account not approved.',loginHint:'Default main account: admin — Password: Admin@2026',copyright:'© 2026 Bashir Sharah — All Rights Reserved',wrongPass:'Current password is incorrect',passChanged:'Password changed successfully',userExists:'Username already exists',userAdded:'User added, awaiting admin approval',fillFields:'Please fill in all fields',userApproved:'User approved',userRejected:'Request rejected',userDeleted:'User deleted',cannotDelete:'You cannot delete your own account',confirmDelete:'Are you sure you want to delete this user?',onlyAdmin:'This page is for admins only',resetPrompt:'Enter the new password for this user:',resetDone:'Password has been reset',imported:'Data imported successfully',invalidFile:'Invalid file',importError:'Could not read the file',mainAdmin:'Main Admin',registerTab:'Create Account',loginTab:'Sign In',regUser:'Username',regPass:'Password',regPass2:'Confirm Password',createBtn:'Create Account',firstAdminNote:'The first account created becomes the main admin automatically. After that, new accounts require approval.',regPending:'Account created, awaiting main admin approval.',passMismatch:'Passwords do not match',passShort:'Password must be at least 6 characters',noAccount:'Create a new account'}
+};
+function t(k){return T[lang][k]||k;}
+
+function init(){
+  const saved=localStorage.getItem(LKEY);
+  if(saved){lockers=JSON.parse(saved);}
+  else{lockers=Array.from({length:82},(_,i)=>({id:i+1,type:'',status:'available',name:'',empId:'',dept:'',date:'',notes:''}));save();}
+  const su=localStorage.getItem(UKEY);
+  if(su){users=JSON.parse(su);}
+  else{users=[];saveUsers();}
+  // Remove the old built-in default admin if it was never changed
+  const def=users.findIndex(u=>u.username==='admin'&&u.password==='Admin@2026'&&u.main);
+  if(def>-1){users.splice(def,1);saveUsers();}
+  applyLang();
+  const sess=sessionStorage.getItem(SKEY);
+  if(sess){const u=users.find(x=>x.username===sess&&x.status==='active');if(u){currentUser=u;showApp();}}
+  if(!currentUser&&users.length===0)toggleAuthTab('register');
+}
+
+function save(){localStorage.setItem(LKEY,JSON.stringify(lockers));}
+function saveUsers(){localStorage.setItem(UKEY,JSON.stringify(users));}
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2600);}
+
+function toggleAuthTab(tab){
+  const isLogin=tab==='login';
+  document.getElementById('loginForm').classList.toggle('hidden',!isLogin);
+  document.getElementById('registerForm').classList.toggle('hidden',isLogin);
+  document.getElementById('tabLogin').classList.toggle('active',isLogin);
+  document.getElementById('tabRegister').classList.toggle('active',!isLogin);
+  document.getElementById('authError').style.display='none';
+}
+
+function registerUser(){
+  const u=document.getElementById('regUser').value.trim();
+  const p=document.getElementById('regPass').value;
+  const p2=document.getElementById('regPass2').value;
+  const err=document.getElementById('authError');
+  if(!u||!p||!p2){err.textContent=t('fillFields');err.style.display='block';return;}
+  if(p.length<6){err.textContent=t('passShort');err.style.display='block';return;}
+  if(p!==p2){err.textContent=t('passMismatch');err.style.display='block';return;}
+  if(users.some(x=>x.username.toLowerCase()===u.toLowerCase())){err.textContent=t('userExists');err.style.display='block';return;}
+  const first=users.length===0;
+  users.push({username:u,password:p,role:first?'admin':'user',status:first?'active':'pending',main:first});
+  saveUsers();
+  document.getElementById('regUser').value='';document.getElementById('regPass').value='';document.getElementById('regPass2').value='';
+  err.style.display='none';
+  if(first){
+    currentUser=users[0];sessionStorage.setItem(SKEY,currentUser.username);showApp();toast(t('mainAdmin'));
+  }else{
+    toggleAuthTab('login');toast(t('regPending'));
+  }
+}
+
+function login(){
+  const u=document.getElementById('loginUser').value.trim();
+  const p=document.getElementById('loginPass').value;
+  const found=users.find(x=>x.username.toLowerCase()===u.toLowerCase()&&x.password===p);
+  const err=document.getElementById('authError');
+  if(!found){err.textContent=t('loginError');err.style.display='block';return;}
+  if(found.status!=='active'){err.textContent=t('loginError');err.style.display='block';return;}
+  currentUser=found;sessionStorage.setItem(SKEY,found.username);
+  err.style.display='none';document.getElementById('loginPass').value='';
+  showApp();
+}
+
+function showApp(){
+  document.getElementById('authScreen').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('welcome').textContent=t('welcome')+'، '+currentUser.username+(currentUser.role==='admin'?' ('+t('mainAdmin')+')':'');
+  document.getElementById('settingsBtn').style.display=currentUser.role==='admin'?'inline-block':'none';
+  render();
+}
+
+function logout(){sessionStorage.removeItem(SKEY);currentUser=null;document.getElementById('app').style.display='none';document.getElementById('authScreen').style.display='flex';document.getElementById('loginUser').value='';}
+
+function render(){
+  const q=document.getElementById('search').value.trim().toLowerCase();
+  const fs=document.getElementById('filterStatus').value;
+  const ft=document.getElementById('filterType').value;
+  const tbody=document.getElementById('tbody');
+  const Dash='<span style="color:#94a3b8">—</span>';
+  const filtered=lockers.filter(l=>{
+    const matchQ=!q||String(l.id).includes(q)||(l.name||'').toLowerCase().includes(q)||(l.empId||'').toLowerCase().includes(q)||(l.dept||'').toLowerCase().includes(q);
+    return matchQ&&(!fs||l.status===fs)&&(!ft||l.type===ft);
+  });
+  if(!filtered.length){tbody.innerHTML='<tr><td colspan="9" class="empty">'+t('noResults')+'</td></tr>';}
+  else{
+    tbody.innerHTML=filtered.map(l=>{
+      const st=l.status;
+      const typeCell=l.type?`<span class="typ">${t(l.type==='large'?'largeS':'smallS')}</span>`:Dash;
+      return `<tr>
+      <td><strong>${l.id}</strong></td><td>${typeCell}</td>
+      <td><span class="badge ${st}">${t(st)}</span></td>
+      <td>${l.name||Dash}</td><td>${l.empId||'—'}</td><td>${l.dept||'—'}</td><td>${l.date||'—'}</td>
+      <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${l.notes||''}">${l.notes||'—'}</td>
+      <td><button class="icon-btn" title="${t('edit')}" onclick="openModal(${l.id})">✏️</button></td></tr>`;
+    }).join('');
+  }
+  updateStats();
+}
+
+function updateStats(){
+  document.getElementById('total').textContent=lockers.length;
+  document.getElementById('large').textContent=lockers.filter(l=>l.type==='large').length;
+  document.getElementById('small').textContent=lockers.filter(l=>l.type==='small').length;
+  document.getElementById('available').textContent=lockers.filter(l=>l.status==='available').length;
+  document.getElementById('occupied').textContent=lockers.filter(l=>l.status==='occupied').length;
+  document.getElementById('maintenance').textContent=lockers.filter(l=>l.status==='maintenance').length;
+}
+
+function openModal(id){
+  const l=lockers.find(x=>x.id===id);
+  document.getElementById('lockerId').value=id;
+  document.getElementById('modalTitle').textContent=t('edit')+' — '+id;
+  document.getElementById('fType').value=l.type;
+  document.getElementById('fStatus').value=l.status;
+  document.getElementById('fName').value=l.name||'';
+  document.getElementById('fEmpId').value=l.empId||'';
+  document.getElementById('fDept').value=l.dept||'';
+  document.getElementById('fDate').value=l.date||'';
+  document.getElementById('fNotes').value=l.notes||'';
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){document.getElementById('modal').classList.remove('open');}
+function saveLocker(){
+  const id=Number(document.getElementById('lockerId').value);
+  const l=lockers.find(x=>x.id===id);
+  l.type=document.getElementById('fType').value;
+  l.status=document.getElementById('fStatus').value;
+  l.name=document.getElementById('fName').value.trim();
+  l.empId=document.getElementById('fEmpId').value.trim();
+  l.dept=document.getElementById('fDept').value.trim();
+  l.date=document.getElementById('fDate').value;
+  l.notes=document.getElementById('fNotes').value.trim();
+  save();render();closeModal();
+}
+
+// Users
+function openSettings(){
+  if(currentUser.role!=='admin'){toast(t('onlyAdmin'));return;}
+  switchTab('add');renderUsers();document.getElementById('settingsModal').classList.add('open');
+}
+function closeSettings(){document.getElementById('settingsModal').classList.remove('open');}
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
+  ['add','pending','users','account'].forEach(n=>document.getElementById('tab-'+n).classList.toggle('hidden',n!==name));
+  renderUsers();
+}
+function renderUsers(){
+  const pend=users.filter(u=>u.status==='pending');
+  const act=users.filter(u=>u.status==='active');
+  document.getElementById('pendingList').innerHTML=pend.length?pend.map(u=>`
+    <div class="user-row"><div class="uinfo"><strong>${u.username}</strong><span class="role-tag">${t(u.role==='admin'?'roleAdmin':'roleUser')}</span><span class="badge pending">${t('pending')}</span></div>
+    <div class="uacts"><button class="btn-green" onclick="approveUser('${u.username}')">✔ ${t('approve')}</button><button class="btn-red" onclick="rejectUser('${u.username}')">✖ ${t('reject')}</button></div></div>`).join(''):'<div class="empty">'+t('noPending')+'</div>';
+  document.getElementById('usersList').innerHTML=act.length?act.map(u=>`
+    <div class="user-row"><div class="uinfo"><strong>${u.username}</strong><span class="role-tag">${t(u.role==='admin'?'roleAdmin':'roleUser')}</span>${u.main?'<span class="badge active">'+t('mainAdmin')+'</span>':''}</div>
+    <div class="uacts">${u.username!==currentUser.username?`<button class="btn-light" onclick="resetUser('${u.username}')">🔑 ${t('reset')}</button><button class="btn-red" onclick="deleteUser('${u.username}')">🗑 ${t('delete')}</button>`:''}</div></div>`).join(''):'<div class="empty">'+t('noUsers')+'</div>';
+}
+function addUser(){
+  const u=document.getElementById('newUser').value.trim();
+  const p=document.getElementById('newPass').value;
+  const r=document.getElementById('newRole').value;
+  if(!u||!p){toast(t('fillFields'));return;}
+  if(users.some(x=>x.username.toLowerCase()===u.toLowerCase())){toast(t('userExists'));return;}
+  users.push({username:u,password:p,role:r,status:'pending'});saveUsers();
+  document.getElementById('newUser').value='';document.getElementById('newPass').value='';
+  renderUsers();switchTab('pending');toast(t('userAdded'));
+}
+function approveUser(name){const u=users.find(x=>x.username===name);if(u){u.status='active';saveUsers();renderUsers();toast(t('userApproved'));}}
+function rejectUser(name){users=users.filter(x=>x.username!==name);saveUsers();renderUsers();toast(t('userRejected'));}
+function deleteUser(name){
+  if(name===currentUser.username){toast(t('cannotDelete'));return;}
+  if(!confirm(t('confirmDelete')))return;
+  users=users.filter(x=>x.username!==name);saveUsers();renderUsers();toast(t('userDeleted'));
+}
+function resetUser(name){
+  const p=prompt(t('resetPrompt'));
+  if(p===null)return;
+  if(!p.trim()){toast(t('fillFields'));return;}
+  const u=users.find(x=>x.username===name);u.password=p;saveUsers();toast(t('resetDone'));
+}
+function changePassword(){
+  const cur=document.getElementById('curPass').value;
+  const np=document.getElementById('chgPass').value;
+  if(!cur||!np){toast(t('fillFields'));return;}
+  if(currentUser.password!==cur){toast(t('wrongPass'));return;}
+  currentUser.password=np;
+  const idx=users.findIndex(x=>x.username===currentUser.username);users[idx].password=np;saveUsers();
+  document.getElementById('curPass').value='';document.getElementById('chgPass').value='';
+  toast(t('passChanged'));
+}
+
+// Language
+function toggleLang(){lang=lang==='ar'?'en':'ar';localStorage.setItem(LANGKEY,lang);applyLang();if(currentUser)showApp();}
+function applyLang(){
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
+  document.querySelectorAll('[data-i18n-ph]').forEach(el=>el.placeholder=t(el.dataset.i18nPh));
+  document.getElementById('authTitle').textContent=t('loginTitle');
+  document.getElementById('authSub').textContent=t('loginSub');
+  document.getElementById('lblUser').textContent=t('username');
+  document.getElementById('lblPass').textContent=t('password');
+  document.getElementById('loginBtn').textContent=t('loginBtn');
+  document.getElementById('tabLogin').textContent=t('loginTab');
+  document.getElementById('tabRegister').textContent=t('registerTab');
+  document.getElementById('lblRegUser').textContent=t('regUser');
+  document.getElementById('lblRegPass').textContent=t('regPass');
+  document.getElementById('lblRegPass2').textContent=t('regPass2');
+  document.getElementById('registerBtn').textContent=t('createBtn');
+  document.getElementById('firstAdminNote').textContent=t('firstAdminNote');
+  document.getElementById('langBtn').textContent=lang==='ar'?'English':'العربية';
+  document.getElementById('authLangBtn').textContent=lang==='ar'?'English':'العربية';
+  const foot=document.querySelector('footer div:first-child');if(foot)foot.textContent=t('copyright');
+  if(currentUser)document.getElementById('welcome').textContent=t('welcome')+'، '+currentUser.username+(currentUser.role==='admin'?' ('+t('mainAdmin')+')':'');
+}
+
+// Backup
+function exportData(){
+  const blob=new Blob([JSON.stringify(lockers,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='lockers_'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);
+}
+function importData(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{try{
+    const data=JSON.parse(ev.target.result);
+    if(Array.isArray(data)&&data.length){lockers=data;save();render();toast(t('imported'));}
+    else toast(t('invalidFile'));
+  }catch{toast(t('importError'));}};
+  reader.readAsText(file);e.target.value='';
+}
+
+document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
+document.getElementById('settingsModal').addEventListener('click',e=>{if(e.target.id==='settingsModal')closeSettings();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeSettings();}});
+init();
+</script>
+</body>
+</html>
