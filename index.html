@@ -81,6 +81,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:30px;line-
 </head>
 <body>
 
+<div id="boot" style="position:fixed;inset:0;background:#1f4e78;color:#fff;display:flex;align-items:center;justify-content:center;z-index:500;font-size:18px">⏳</div>
 <div id="authScreen">
 <div class="lang-top"><button onclick="toggleLang()" id="authLangBtn">English</button></div>
 <div class="auth-box">
@@ -223,253 +224,283 @@ footer{text-align:center;color:var(--muted);font-size:13px;margin-top:30px;line-
 
 <div id="toast"></div>
 
-<script>
-const LKEY='employee_lockers_v1';
-const UKEY='locker_users_v1';
-const SKEY='locker_session';
+<script type="module">
+import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, onSnapshot, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAqXm3EWGfwuR8cm-r24nwBwRalW-s1iIk",
+  authDomain: "employee-lockers.firebaseapp.com",
+  projectId: "employee-lockers",
+  storageBucket: "employee-lockers.firebasestorage.app",
+  messagingSenderId: "719227496695",
+  appId: "1:719227496695:web:b20665fea0f2bb44b64bf2"
+};
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+let db;
+try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});}
+catch(e){db=getFirestore(app);}
+
+const DOMAIN='employee-lockers.firebaseapp.com';
 const LANGKEY='locker_lang';
-let lockers=[],users=[],currentUser=null,lang=localStorage.getItem(LANGKEY)||'ar';
+let lang=localStorage.getItem(LANGKEY)||'ar';
+let lockers={},usersList=[],profile=null,unsubs=[],busy=false;
 
 const T={
-ar:{appTitle:'🗄️ نظام إدارة خزانات الموظفين',export:'⬇️ تصدير نسخة',import:'⬆️ استيراد نسخة',print:'🖨️ طباعة',settings:'⚙️ الإعدادات',logout:'خروج',total:'إجمالي الخزانات',large:'خزانات كبيرة',small:'خزانات صغيرة',available:'متاحة',occupied:'مشغولة',maintenance:'تحت الصيانة',allStatus:'كل الحالات',allTypes:'كل الأنواع',largeS:'كبير',smallS:'صغير',searchPh:'🔍 ابحث برقم الخزانة أو اسم الموظف أو الرقم الوظيفي...',thNum:'رقم الخزانة',thType:'النوع',thStatus:'الحالة',thName:'اسم الموظف',thEmp:'الرقم الوظيفي',thDept:'القسم',thDate:'تاريخ التسليم',thNotes:'ملاحظات',thAct:'إجراءات',offlineNote:'يعمل بدون إنترنت — تُحفظ البيانات تلقائيًا في هذا المتصفح',fType:'نوع الخزانة',fStatus:'الحالة',fName:'اسم الموظف',fEmp:'الرقم الوظيفي',fDept:'القسم',fDate:'تاريخ التسليم',fNotes:'ملاحظات',save:'حفظ',cancel:'إلغاء',notSet:'— غير محدد —',settingsTitle:'⚙️ الإعدادات وإدارة المستخدمين',tabAdd:'إضافة مستخدم',tabPending:'طلبات الاعتماد',tabUsers:'المستخدمون',tabAccount:'حسابي',addNote:'أضف المستخدم هنا، ثم فعّله من تبويب «طلبات الاعتماد». لا يستطيع الدخول قبل اعتماده من المدير الرئيسي.',pendingNote:'المستخدمون الجدد يظهرون هنا بانتظار اعتماد المدير الرئيسي.',usersNote:'قائمة المستخدمين النشطين. يمكن للمدير الرئيسي إعادة تعيين كلمة المرور أو حذف المستخدم.',newUser:'اسم المستخدم',newPass:'كلمة المرور',newRole:'الصلاحية',roleUser:'مستخدم',roleAdmin:'مدير',addUserBtn:'إضافة مستخدم',curPass:'كلمة المرور الحالية',newPass2:'كلمة المرور الجديدة',changePassBtn:'تغيير كلمة المرور',close:'إغلاق',edit:'تعديل',noResults:'لا توجد نتائج مطابقة',welcome:'مرحبًا',approve:'اعتماد',reject:'رفض',delete:'حذف',reset:'إعادة تعيين',active:'نشط',pending:'بانتظار الاعتماد',noPending:'لا توجد طلبات اعتماد',noUsers:'لا يوجد مستخدمون',loginTitle:'🗄️ نظام إدارة الخزانات',loginSub:'سجّل الدخول للمتابعة',username:'اسم المستخدم',password:'كلمة المرور',loginBtn:'دخول',loginError:'اسم المستخدم أو كلمة المرور غير صحيحة، أو الحساب غير معتمد.',loginHint:'الحساب الرئيسي الافتراضي: admin — كلمة المرور: Admin@2026',copyright:'© 2026 بشير شراح — جميع الحقوق محفوظة',wrongPass:'كلمة المرور الحالية غير صحيحة',passChanged:'تم تغيير كلمة المرور',userExists:'اسم المستخدم موجود مسبقًا',userAdded:'تمت إضافة المستخدم، بانتظار اعتماد المدير',fillFields:'يرجى تعبئة جميع الحقول',userApproved:'تم اعتماد المستخدم',userRejected:'تم رفض الطلب',userDeleted:'تم حذف المستخدم',cannotDelete:'لا يمكن حذف حسابك الحالي',confirmDelete:'هل أنت متأكد من حذف هذا المستخدم؟',onlyAdmin:'هذه الصفحة للمدير فقط',resetPrompt:'أدخل كلمة المرور الجديدة للمستخدم:',resetDone:'تمت إعادة تعيين كلمة المرور',imported:'تم استيراد البيانات بنجاح',invalidFile:'الملف غير صالح',importError:'تعذر قراءة الملف',mainAdmin:'المدير الرئيسي',registerTab:'إنشاء حساب',loginTab:'تسجيل الدخول',regUser:'اسم المستخدم',regPass:'كلمة المرور',regPass2:'تأكيد كلمة المرور',createBtn:'إنشاء حساب',firstAdminNote:'أول حساب يتم إنشاؤه يصبح المدير الرئيسي تلقائيًا، وبعده تحتاج الحسابات الجديدة إلى اعتماده.',regPending:'تم إنشاء الحساب، بانتظار اعتماد المدير الرئيسي.',passMismatch:'كلمتا المرور غير متطابقتين',passShort:'كلمة المرور يجب أن تكون 6 أحرف على الأقل',noAccount:'أنشئ حسابًا جديدًا'},
-en:{appTitle:'🗄️ Employee Lockers System',export:'⬇️ Export Backup',import:'⬆️ Import Backup',print:'🖨️ Print',settings:'⚙️ Settings',logout:'Logout',total:'Total Lockers',large:'Large Lockers',small:'Small Lockers',available:'Available',occupied:'Occupied',maintenance:'Maintenance',allStatus:'All Statuses',allTypes:'All Types',largeS:'Large',smallS:'Small',searchPh:'🔍 Search by locker number, employee name or ID...',thNum:'Locker No.',thType:'Type',thStatus:'Status',thName:'Employee Name',thEmp:'Employee ID',thDept:'Department',thDate:'Handover Date',thNotes:'Notes',thAct:'Actions',offlineNote:'Works offline — data is saved automatically in this browser',fType:'Locker Type',fStatus:'Status',fName:'Employee Name',fEmp:'Employee ID',fDept:'Department',fDate:'Handover Date',fNotes:'Notes',save:'Save',cancel:'Cancel',notSet:'— Not set —',settingsTitle:'⚙️ Settings & User Management',tabAdd:'Add User',tabPending:'Approvals',tabUsers:'Users',tabAccount:'My Account',addNote:'Add a user here, then activate them from the Approvals tab. They cannot log in until approved by the main admin.',pendingNote:'New users appear here awaiting main admin approval.',usersNote:'Active users. The main admin can reset passwords or delete users.',newUser:'Username',newPass:'Password',newRole:'Role',roleUser:'User',roleAdmin:'Admin',addUserBtn:'Add User',curPass:'Current Password',newPass2:'New Password',changePassBtn:'Change Password',close:'Close',edit:'Edit',noResults:'No matching results',welcome:'Welcome',approve:'Approve',reject:'Reject',delete:'Delete',reset:'Reset',active:'Active',pending:'Pending Approval',noPending:'No pending requests',noUsers:'No users',loginTitle:'🗄️ Lockers Management System',loginSub:'Sign in to continue',username:'Username',password:'Password',loginBtn:'Sign In',loginError:'Incorrect username or password, or account not approved.',loginHint:'Default main account: admin — Password: Admin@2026',copyright:'© 2026 Bashir Sharah — All Rights Reserved',wrongPass:'Current password is incorrect',passChanged:'Password changed successfully',userExists:'Username already exists',userAdded:'User added, awaiting admin approval',fillFields:'Please fill in all fields',userApproved:'User approved',userRejected:'Request rejected',userDeleted:'User deleted',cannotDelete:'You cannot delete your own account',confirmDelete:'Are you sure you want to delete this user?',onlyAdmin:'This page is for admins only',resetPrompt:'Enter the new password for this user:',resetDone:'Password has been reset',imported:'Data imported successfully',invalidFile:'Invalid file',importError:'Could not read the file',mainAdmin:'Main Admin',registerTab:'Create Account',loginTab:'Sign In',regUser:'Username',regPass:'Password',regPass2:'Confirm Password',createBtn:'Create Account',firstAdminNote:'The first account created becomes the main admin automatically. After that, new accounts require approval.',regPending:'Account created, awaiting main admin approval.',passMismatch:'Passwords do not match',passShort:'Password must be at least 6 characters',noAccount:'Create a new account'}
+ar:{appTitle:'🗄️ نظام إدارة خزانات الموظفين',export:'⬇️ تصدير نسخة',import:'⬆️ استيراد نسخة',print:'🖨️ طباعة',settings:'⚙️ الإعدادات',logout:'خروج',total:'إجمالي الخزانات',large:'خزانات كبيرة',small:'خزانات صغيرة',available:'متاحة',occupied:'مشغولة',maintenance:'تحت الصيانة',allStatus:'كل الحالات',allTypes:'كل الأنواع',largeS:'كبير',smallS:'صغير',searchPh:'🔍 ابحث برقم الخزانة أو اسم الموظف أو الرقم الوظيفي...',thNum:'رقم الخزانة',thType:'النوع',thStatus:'الحالة',thName:'اسم الموظف',thEmp:'الرقم الوظيفي',thDept:'القسم',thDate:'تاريخ التسليم',thNotes:'ملاحظات',thAct:'إجراءات',offlineNote:'البيانات متزامنة بين جميع الأجهزة عبر الإنترنت',fType:'نوع الخزانة',fStatus:'الحالة',fName:'اسم الموظف',fEmp:'الرقم الوظيفي',fDept:'القسم',fDate:'تاريخ التسليم',fNotes:'ملاحظات',save:'حفظ',cancel:'إلغاء',notSet:'— غير محدد —',settingsTitle:'⚙️ الإعدادات وإدارة المستخدمين',tabAdd:'إضافة مستخدم',tabPending:'طلبات الاعتماد',tabUsers:'المستخدمون',tabAccount:'حسابي',addNote:'المستخدم الذي تضيفه هنا يُفعَّل مباشرة بالصلاحية التي تختارها.',pendingNote:'المستخدمون الذين سجّلوا حسابًا جديدًا بانتظار اعتماد المدير الرئيسي.',usersNote:'قائمة المستخدمين المعتمدين. يمكن للمدير حذف أي مستخدم.',newUser:'اسم المستخدم (حروف إنجليزية وأرقام)',newPass:'كلمة المرور',newRole:'الصلاحية',roleUser:'مستخدم',roleAdmin:'مدير',addUserBtn:'إضافة مستخدم',curPass:'كلمة المرور الحالية',newPass2:'كلمة المرور الجديدة',changePassBtn:'تغيير كلمة المرور',close:'إغلاق',edit:'تعديل',noResults:'لا توجد نتائج مطابقة',welcome:'مرحبًا',approve:'اعتماد',reject:'رفض',delete:'حذف',pending:'بانتظار الاعتماد',noPending:'لا توجد طلبات اعتماد',noUsers:'لا يوجد مستخدمون',loginTitle:'🗄️ نظام إدارة الخزانات',loginSub:'سجّل الدخول للمتابعة',username:'اسم المستخدم',password:'كلمة المرور',loginBtn:'دخول',loginError:'اسم المستخدم أو كلمة المرور غير صحيحة.',copyright:'© 2026 بشير شراح — جميع الحقوق محفوظة',wrongPass:'كلمة المرور الحالية غير صحيحة',passChanged:'تم تغيير كلمة المرور',userExists:'اسم المستخدم موجود مسبقًا',userAdded:'تمت إضافة المستخدم وتفعيله',fillFields:'يرجى تعبئة جميع الحقول',userApproved:'تم اعتماد المستخدم',userRejected:'تم رفض الطلب',userDeleted:'تم حذف المستخدم',cannotDelete:'لا يمكن حذف حسابك الحالي',confirmDelete:'هل أنت متأكد من حذف هذا المستخدم؟',imported:'تم استيراد البيانات بنجاح',invalidFile:'الملف غير صالح',importError:'تعذر قراءة الملف',mainAdmin:'المدير الرئيسي',registerTab:'إنشاء حساب',loginTab:'تسجيل الدخول',regUser:'اسم المستخدم (حروف إنجليزية وأرقام)',regPass:'كلمة المرور',regPass2:'تأكيد كلمة المرور',createBtn:'إنشاء حساب',firstAdminNote:'أول حساب يتم إنشاؤه يصبح المدير الرئيسي تلقائيًا، وبعده تحتاج الحسابات الجديدة إلى اعتماده.',regPending:'تم إنشاء الحساب، بانتظار اعتماد المدير الرئيسي.',notApproved:'حسابك بانتظار اعتماد المدير الرئيسي.',passMismatch:'كلمتا المرور غير متطابقتين',passShort:'كلمة المرور يجب أن تكون 6 أحرف على الأقل',badUser:'اسم المستخدم: 3 إلى 30 حرفًا إنجليزيًا أو أرقامًا أو (._-)',netError:'تعذر الاتصال، تحقق من الإنترنت وحاول مرة أخرى',permError:'ليست لديك صلاحية لهذا الإجراء',tooMany:'محاولات كثيرة، حاول لاحقًا',genericError:'حدث خطأ غير متوقع'},
+en:{appTitle:'🗄️ Employee Lockers System',export:'⬇️ Export Backup',import:'⬆️ Import Backup',print:'🖨️ Print',settings:'⚙️ Settings',logout:'Logout',total:'Total Lockers',large:'Large Lockers',small:'Small Lockers',available:'Available',occupied:'Occupied',maintenance:'Maintenance',allStatus:'All Statuses',allTypes:'All Types',largeS:'Large',smallS:'Small',searchPh:'🔍 Search by locker number, employee name or ID...',thNum:'Locker No.',thType:'Type',thStatus:'Status',thName:'Employee Name',thEmp:'Employee ID',thDept:'Department',thDate:'Handover Date',thNotes:'Notes',thAct:'Actions',offlineNote:'Data is synced across all devices online',fType:'Locker Type',fStatus:'Status',fName:'Employee Name',fEmp:'Employee ID',fDept:'Department',fDate:'Handover Date',fNotes:'Notes',save:'Save',cancel:'Cancel',notSet:'— Not set —',settingsTitle:'⚙️ Settings & User Management',tabAdd:'Add User',tabPending:'Approvals',tabUsers:'Users',tabAccount:'My Account',addNote:'A user added here is activated immediately with the role you choose.',pendingNote:'Users who registered a new account are waiting for main admin approval.',usersNote:'Approved users. The admin can delete any user.',newUser:'Username (English letters and digits)',newPass:'Password',newRole:'Role',roleUser:'User',roleAdmin:'Admin',addUserBtn:'Add User',curPass:'Current Password',newPass2:'New Password',changePassBtn:'Change Password',close:'Close',edit:'Edit',noResults:'No matching results',welcome:'Welcome',approve:'Approve',reject:'Reject',delete:'Delete',pending:'Pending Approval',noPending:'No pending requests',noUsers:'No users',loginTitle:'🗄️ Lockers Management System',loginSub:'Sign in to continue',username:'Username',password:'Password',loginBtn:'Sign In',loginError:'Incorrect username or password.',copyright:'© 2026 Bashir Sharah — All Rights Reserved',wrongPass:'Current password is incorrect',passChanged:'Password changed successfully',userExists:'Username already exists',userAdded:'User added and activated',fillFields:'Please fill in all fields',userApproved:'User approved',userRejected:'Request rejected',userDeleted:'User deleted',cannotDelete:'You cannot delete your own account',confirmDelete:'Are you sure you want to delete this user?',imported:'Data imported successfully',invalidFile:'Invalid file',importError:'Could not read the file',mainAdmin:'Main Admin',registerTab:'Create Account',loginTab:'Sign In',regUser:'Username (English letters and digits)',regPass:'Password',regPass2:'Confirm Password',createBtn:'Create Account',firstAdminNote:'The first account created becomes the main admin automatically. After that, new accounts require approval.',regPending:'Account created, awaiting main admin approval.',notApproved:'Your account is awaiting main admin approval.',passMismatch:'Passwords do not match',passShort:'Password must be at least 6 characters',badUser:'Username: 3-30 English letters, digits or (._-)',netError:'Connection failed. Check your internet and try again',permError:'You do not have permission for this action',tooMany:'Too many attempts, try again later',genericError:'Unexpected error'}
 };
-function t(k){return T[lang][k]||k;}
+const t=k=>T[lang][k]||k;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toEmail=u=>{u=u.trim().toLowerCase();return u.includes('@')?u:u+'@'+DOMAIN;};
+const nameFromEmail=e=>(e||'').endsWith('@'+DOMAIN)?e.slice(0,-(DOMAIN.length+1)):(e||'');
+const validUser=u=>/^[a-z0-9._-]{3,30}$/i.test(u.trim())||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u.trim());
 
-function init(){
-  const saved=localStorage.getItem(LKEY);
-  if(saved){lockers=JSON.parse(saved);}
-  else{lockers=Array.from({length:82},(_,i)=>({id:i+1,type:'',status:'available',name:'',empId:'',dept:'',date:'',notes:''}));save();}
-  const su=localStorage.getItem(UKEY);
-  if(su){users=JSON.parse(su);}
-  else{users=[];saveUsers();}
-  // Remove the old built-in default admin if it was never changed
-  const def=users.findIndex(u=>u.username==='admin'&&u.password==='Admin@2026'&&u.main);
-  if(def>-1){users.splice(def,1);saveUsers();}
-  applyLang();
-  const sess=sessionStorage.getItem(SKEY);
-  if(sess){const u=users.find(x=>x.username===sess&&x.status==='active');if(u){currentUser=u;showApp();}}
-  if(!currentUser&&users.length===0)toggleAuthTab('register');
+function toast(m){const el=$('toast');el.textContent=m;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2800);}
+function authMsg(m){const e=$('authError');e.textContent=m;e.style.display=m?'block':'none';}
+function errText(e){
+  const c=e&&e.code||'';
+  if(c==='auth/email-already-in-use')return t('userExists');
+  if(['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-email'].includes(c))return t('loginError');
+  if(c==='auth/weak-password')return t('passShort');
+  if(c==='auth/network-request-failed'||c==='unavailable')return t('netError');
+  if(c==='auth/too-many-requests')return t('tooMany');
+  if(c==='permission-denied')return t('permError');
+  return t('genericError')+(c?' ('+c+')':'');
 }
 
-function save(){localStorage.setItem(LKEY,JSON.stringify(lockers));}
-function saveUsers(){localStorage.setItem(UKEY,JSON.stringify(users));}
-function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2600);}
+function stop(){unsubs.forEach(u=>u());unsubs=[];lockers={};usersList=[];}
+function showAuth(){ $('app').style.display='none';$('authScreen').style.display='flex'; }
 
-function toggleAuthTab(tab){
-  const isLogin=tab==='login';
-  document.getElementById('loginForm').classList.toggle('hidden',!isLogin);
-  document.getElementById('registerForm').classList.toggle('hidden',isLogin);
-  document.getElementById('tabLogin').classList.toggle('active',isLogin);
-  document.getElementById('tabRegister').classList.toggle('active',!isLogin);
-  document.getElementById('authError').style.display='none';
-}
+onAuthStateChanged(auth,async user=>{
+  $('boot').style.display='none';
+  if(busy)return;
+  if(!user){stop();profile=null;showAuth();return;}
+  await enter(user);
+});
 
-function registerUser(){
-  const u=document.getElementById('regUser').value.trim();
-  const p=document.getElementById('regPass').value;
-  const p2=document.getElementById('regPass2').value;
-  const err=document.getElementById('authError');
-  if(!u||!p||!p2){err.textContent=t('fillFields');err.style.display='block';return;}
-  if(p.length<6){err.textContent=t('passShort');err.style.display='block';return;}
-  if(p!==p2){err.textContent=t('passMismatch');err.style.display='block';return;}
-  if(users.some(x=>x.username.toLowerCase()===u.toLowerCase())){err.textContent=t('userExists');err.style.display='block';return;}
-  const first=users.length===0;
-  users.push({username:u,password:p,role:first?'admin':'user',status:first?'active':'pending',main:first});
-  saveUsers();
-  document.getElementById('regUser').value='';document.getElementById('regPass').value='';document.getElementById('regPass2').value='';
-  err.style.display='none';
-  if(first){
-    currentUser=users[0];sessionStorage.setItem(SKEY,currentUser.username);showApp();toast(t('mainAdmin'));
-  }else{
-    toggleAuthTab('login');toast(t('regPending'));
+async function enter(user){
+  try{
+    const ref=doc(db,'users',user.uid);
+    let snap=await getDoc(ref);
+    if(!snap.exists()){
+      await setDoc(ref,{username:nameFromEmail(user.email),role:'user',approved:false,createdAt:serverTimestamp()});
+      snap=await getDoc(ref);
+    }
+    const p=snap.data();
+    if(!p.approved){await signOut(auth);authMsg(t('notApproved'));return;}
+    profile={uid:user.uid,...p};
+    startApp();
+  }catch(e){
+    console.error(e);
+    try{await signOut(auth);}catch(_){}
+    authMsg(errText(e));
   }
 }
 
-function login(){
-  const u=document.getElementById('loginUser').value.trim();
-  const p=document.getElementById('loginPass').value;
-  const found=users.find(x=>x.username.toLowerCase()===u.toLowerCase()&&x.password===p);
-  const err=document.getElementById('authError');
-  if(!found){err.textContent=t('loginError');err.style.display='block';return;}
-  if(found.status!=='active'){err.textContent=t('loginError');err.style.display='block';return;}
-  currentUser=found;sessionStorage.setItem(SKEY,found.username);
-  err.style.display='none';document.getElementById('loginPass').value='';
-  showApp();
-}
-
-function showApp(){
-  document.getElementById('authScreen').style.display='none';
-  document.getElementById('app').style.display='block';
-  document.getElementById('welcome').textContent=t('welcome')+'، '+currentUser.username+(currentUser.role==='admin'?' ('+t('mainAdmin')+')':'');
-  document.getElementById('settingsBtn').style.display=currentUser.role==='admin'?'inline-block':'none';
+function startApp(){
+  stop();
+  unsubs.push(onSnapshot(collection(db,'lockers'),s=>{lockers={};s.forEach(d=>lockers[d.id]=d.data());render();},e=>console.error(e)));
+  if(profile.role==='admin'){
+    unsubs.push(onSnapshot(collection(db,'users'),s=>{usersList=s.docs.map(d=>({uid:d.id,...d.data()}));renderUsers();},e=>console.error(e)));
+  }
+  authMsg('');
+  $('authScreen').style.display='none';
+  $('app').style.display='block';
+  $('settingsBtn').style.display=profile.role==='admin'?'inline-block':'none';
+  applyLang();
   render();
 }
 
-function logout(){sessionStorage.removeItem(SKEY);currentUser=null;document.getElementById('app').style.display='none';document.getElementById('authScreen').style.display='flex';document.getElementById('loginUser').value='';}
-
-function render(){
-  const q=document.getElementById('search').value.trim().toLowerCase();
-  const fs=document.getElementById('filterStatus').value;
-  const ft=document.getElementById('filterType').value;
-  const tbody=document.getElementById('tbody');
-  const Dash='<span style="color:#94a3b8">—</span>';
-  const filtered=lockers.filter(l=>{
-    const matchQ=!q||String(l.id).includes(q)||(l.name||'').toLowerCase().includes(q)||(l.empId||'').toLowerCase().includes(q)||(l.dept||'').toLowerCase().includes(q);
-    return matchQ&&(!fs||l.status===fs)&&(!ft||l.type===ft);
-  });
-  if(!filtered.length){tbody.innerHTML='<tr><td colspan="9" class="empty">'+t('noResults')+'</td></tr>';}
-  else{
-    tbody.innerHTML=filtered.map(l=>{
-      const st=l.status;
-      const typeCell=l.type?`<span class="typ">${t(l.type==='large'?'largeS':'smallS')}</span>`:Dash;
-      return `<tr>
-      <td><strong>${l.id}</strong></td><td>${typeCell}</td>
-      <td><span class="badge ${st}">${t(st)}</span></td>
-      <td>${l.name||Dash}</td><td>${l.empId||'—'}</td><td>${l.dept||'—'}</td><td>${l.date||'—'}</td>
-      <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${l.notes||''}">${l.notes||'—'}</td>
-      <td><button class="icon-btn" title="${t('edit')}" onclick="openModal(${l.id})">✏️</button></td></tr>`;
-    }).join('');
-  }
-  updateStats();
+function toggleAuthTab(tab){
+  const isLogin=tab==='login';
+  $('loginForm').classList.toggle('hidden',!isLogin);
+  $('registerForm').classList.toggle('hidden',isLogin);
+  $('tabLogin').classList.toggle('active',isLogin);
+  $('tabRegister').classList.toggle('active',!isLogin);
+  authMsg('');
 }
 
-function updateStats(){
-  document.getElementById('total').textContent=lockers.length;
-  document.getElementById('large').textContent=lockers.filter(l=>l.type==='large').length;
-  document.getElementById('small').textContent=lockers.filter(l=>l.type==='small').length;
-  document.getElementById('available').textContent=lockers.filter(l=>l.status==='available').length;
-  document.getElementById('occupied').textContent=lockers.filter(l=>l.status==='occupied').length;
-  document.getElementById('maintenance').textContent=lockers.filter(l=>l.status==='maintenance').length;
+async function login(){
+  const u=$('loginUser').value.trim(),p=$('loginPass').value;
+  if(!u||!p){authMsg(t('fillFields'));return;}
+  authMsg('');
+  try{await signInWithEmailAndPassword(auth,toEmail(u),p);$('loginPass').value='';}
+  catch(e){authMsg(errText(e));}
+}
+
+async function registerUser(){
+  const u=$('regUser').value.trim(),p=$('regPass').value,p2=$('regPass2').value;
+  if(!u||!p||!p2){authMsg(t('fillFields'));return;}
+  if(!validUser(u)){authMsg(t('badUser'));return;}
+  if(p.length<6){authMsg(t('passShort'));return;}
+  if(p!==p2){authMsg(t('passMismatch'));return;}
+  authMsg('');busy=true;
+  try{
+    const cred=await createUserWithEmailAndPassword(auth,toEmail(u),p);
+    const uname=u.toLowerCase();
+    const uref=doc(db,'users',cred.user.uid),mref=doc(db,'meta','setup');
+    let first=false;
+    const meta=await getDoc(mref);
+    if(!meta.exists()){
+      const b=writeBatch(db);
+      b.set(uref,{username:uname,role:'admin',approved:true,createdAt:serverTimestamp()});
+      b.set(mref,{by:cred.user.uid,createdAt:serverTimestamp()});
+      try{await b.commit();first=true;}catch(e){console.warn(e);}
+    }
+    if(!first)await setDoc(uref,{username:uname,role:'user',approved:false,createdAt:serverTimestamp()});
+    $('regUser').value='';$('regPass').value='';$('regPass2').value='';
+    busy=false;
+    await enter(cred.user);
+    if(!first&&!profile){authMsg(t('regPending'));toggleAuthTab('login');authMsg(t('regPending'));}
+  }catch(e){busy=false;console.error(e);authMsg(errText(e));}
+}
+
+async function logout(){try{await signOut(auth);}catch(e){console.error(e);}}
+
+const defaults=i=>({id:i,type:'',status:'available',name:'',empId:'',dept:'',date:'',notes:''});
+const allLockers=()=>Array.from({length:82},(_,k)=>Object.assign(defaults(k+1),lockers[String(k+1)]||{}));
+
+function render(){
+  if(!profile)return;
+  const q=$('search').value.trim().toLowerCase(),fs=$('filterStatus').value,ft=$('filterType').value;
+  const all=allLockers();
+  const Dash='<span style="color:#94a3b8">—</span>';
+  const f=all.filter(l=>{
+    const m=!q||String(l.id).includes(q)||(l.name||'').toLowerCase().includes(q)||(l.empId||'').toLowerCase().includes(q)||(l.dept||'').toLowerCase().includes(q);
+    return m&&(!fs||l.status===fs)&&(!ft||l.type===ft);
+  });
+  $('tbody').innerHTML=f.length?f.map(l=>`<tr>
+    <td><strong>${l.id}</strong></td>
+    <td>${l.type?`<span class="typ">${t(l.type==='large'?'largeS':'smallS')}</span>`:Dash}</td>
+    <td><span class="badge ${esc(l.status)}">${t(l.status)}</span></td>
+    <td>${l.name?esc(l.name):Dash}</td><td>${esc(l.empId)||'—'}</td><td>${esc(l.dept)||'—'}</td><td>${esc(l.date)||'—'}</td>
+    <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l.notes)}">${esc(l.notes)||'—'}</td>
+    <td><button class="icon-btn" title="${t('edit')}" onclick="openModal(${l.id})">✏️</button></td></tr>`).join(''):'<tr><td colspan="9" class="empty">'+t('noResults')+'</td></tr>';
+  $('total').textContent=all.length;
+  $('large').textContent=all.filter(l=>l.type==='large').length;
+  $('small').textContent=all.filter(l=>l.type==='small').length;
+  $('available').textContent=all.filter(l=>l.status==='available').length;
+  $('occupied').textContent=all.filter(l=>l.status==='occupied').length;
+  $('maintenance').textContent=all.filter(l=>l.status==='maintenance').length;
 }
 
 function openModal(id){
-  const l=lockers.find(x=>x.id===id);
-  document.getElementById('lockerId').value=id;
-  document.getElementById('modalTitle').textContent=t('edit')+' — '+id;
-  document.getElementById('fType').value=l.type;
-  document.getElementById('fStatus').value=l.status;
-  document.getElementById('fName').value=l.name||'';
-  document.getElementById('fEmpId').value=l.empId||'';
-  document.getElementById('fDept').value=l.dept||'';
-  document.getElementById('fDate').value=l.date||'';
-  document.getElementById('fNotes').value=l.notes||'';
-  document.getElementById('modal').classList.add('open');
+  const l=allLockers()[id-1];
+  $('lockerId').value=id;$('modalTitle').textContent=t('edit')+' — '+id;
+  $('fType').value=l.type;$('fStatus').value=l.status;$('fName').value=l.name||'';
+  $('fEmpId').value=l.empId||'';$('fDept').value=l.dept||'';$('fDate').value=l.date||'';$('fNotes').value=l.notes||'';
+  $('modal').classList.add('open');
 }
-function closeModal(){document.getElementById('modal').classList.remove('open');}
-function saveLocker(){
-  const id=Number(document.getElementById('lockerId').value);
-  const l=lockers.find(x=>x.id===id);
-  l.type=document.getElementById('fType').value;
-  l.status=document.getElementById('fStatus').value;
-  l.name=document.getElementById('fName').value.trim();
-  l.empId=document.getElementById('fEmpId').value.trim();
-  l.dept=document.getElementById('fDept').value.trim();
-  l.date=document.getElementById('fDate').value;
-  l.notes=document.getElementById('fNotes').value.trim();
-  save();render();closeModal();
+function closeModal(){$('modal').classList.remove('open');}
+async function saveLocker(){
+  const id=Number($('lockerId').value);
+  const data={id,type:$('fType').value,status:$('fStatus').value,name:$('fName').value.trim(),empId:$('fEmpId').value.trim(),dept:$('fDept').value.trim(),date:$('fDate').value,notes:$('fNotes').value.trim(),updatedBy:profile.username,updatedAt:serverTimestamp()};
+  closeModal();
+  try{await setDoc(doc(db,'lockers',String(id)),data,{merge:true});}
+  catch(e){console.error(e);toast(errText(e));}
 }
 
-// Users
-function openSettings(){
-  if(currentUser.role!=='admin'){toast(t('onlyAdmin'));return;}
-  switchTab('add');renderUsers();document.getElementById('settingsModal').classList.add('open');
-}
-function closeSettings(){document.getElementById('settingsModal').classList.remove('open');}
-function switchTab(name){
-  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
-  ['add','pending','users','account'].forEach(n=>document.getElementById('tab-'+n).classList.toggle('hidden',n!==name));
-  renderUsers();
+function openSettings(){if(!profile||profile.role!=='admin')return;switchTab('add');renderUsers();$('settingsModal').classList.add('open');}
+function closeSettings(){$('settingsModal').classList.remove('open');}
+function switchTab(n){
+  document.querySelectorAll('.tab[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===n));
+  ['add','pending','users','account'].forEach(k=>$('tab-'+k).classList.toggle('hidden',k!==n));
 }
 function renderUsers(){
-  const pend=users.filter(u=>u.status==='pending');
-  const act=users.filter(u=>u.status==='active');
-  document.getElementById('pendingList').innerHTML=pend.length?pend.map(u=>`
-    <div class="user-row"><div class="uinfo"><strong>${u.username}</strong><span class="role-tag">${t(u.role==='admin'?'roleAdmin':'roleUser')}</span><span class="badge pending">${t('pending')}</span></div>
-    <div class="uacts"><button class="btn-green" onclick="approveUser('${u.username}')">✔ ${t('approve')}</button><button class="btn-red" onclick="rejectUser('${u.username}')">✖ ${t('reject')}</button></div></div>`).join(''):'<div class="empty">'+t('noPending')+'</div>';
-  document.getElementById('usersList').innerHTML=act.length?act.map(u=>`
-    <div class="user-row"><div class="uinfo"><strong>${u.username}</strong><span class="role-tag">${t(u.role==='admin'?'roleAdmin':'roleUser')}</span>${u.main?'<span class="badge active">'+t('mainAdmin')+'</span>':''}</div>
-    <div class="uacts">${u.username!==currentUser.username?`<button class="btn-light" onclick="resetUser('${u.username}')">🔑 ${t('reset')}</button><button class="btn-red" onclick="deleteUser('${u.username}')">🗑 ${t('delete')}</button>`:''}</div></div>`).join(''):'<div class="empty">'+t('noUsers')+'</div>';
+  const pend=usersList.filter(u=>!u.approved),act=usersList.filter(u=>u.approved);
+  const tp=document.querySelector('.tab[data-tab="pending"]');
+  if(tp)tp.textContent=t('tabPending')+(pend.length?' ('+pend.length+')':'');
+  $('pendingList').innerHTML=pend.length?pend.map(u=>`<div class="user-row"><div class="uinfo"><strong>${esc(u.username)}</strong><span class="badge pending">${t('pending')}</span></div>
+    <div class="uacts"><button class="btn-green" onclick="approveUser('${u.uid}')">✔ ${t('approve')}</button><button class="btn-red" onclick="rejectUser('${u.uid}')">✖ ${t('reject')}</button></div></div>`).join(''):'<div class="empty">'+t('noPending')+'</div>';
+  $('usersList').innerHTML=act.length?act.map(u=>`<div class="user-row"><div class="uinfo"><strong>${esc(u.username)}</strong><span class="role-tag">${t(u.role==='admin'?'roleAdmin':'roleUser')}</span></div>
+    <div class="uacts">${u.uid!==profile.uid?`<button class="btn-red" onclick="deleteUser('${u.uid}')">🗑 ${t('delete')}</button>`:'<span class="badge active">'+t('mainAdmin')+'</span>'}</div></div>`).join(''):'<div class="empty">'+t('noUsers')+'</div>';
 }
-function addUser(){
-  const u=document.getElementById('newUser').value.trim();
-  const p=document.getElementById('newPass').value;
-  const r=document.getElementById('newRole').value;
-  if(!u||!p){toast(t('fillFields'));return;}
-  if(users.some(x=>x.username.toLowerCase()===u.toLowerCase())){toast(t('userExists'));return;}
-  users.push({username:u,password:p,role:r,status:'pending'});saveUsers();
-  document.getElementById('newUser').value='';document.getElementById('newPass').value='';
-  renderUsers();switchTab('pending');toast(t('userAdded'));
-}
-function approveUser(name){const u=users.find(x=>x.username===name);if(u){u.status='active';saveUsers();renderUsers();toast(t('userApproved'));}}
-function rejectUser(name){users=users.filter(x=>x.username!==name);saveUsers();renderUsers();toast(t('userRejected'));}
-function deleteUser(name){
-  if(name===currentUser.username){toast(t('cannotDelete'));return;}
+async function approveUser(uid){try{await updateDoc(doc(db,'users',uid),{approved:true});toast(t('userApproved'));}catch(e){toast(errText(e));}}
+async function rejectUser(uid){try{await deleteDoc(doc(db,'users',uid));toast(t('userRejected'));}catch(e){toast(errText(e));}}
+async function deleteUser(uid){
+  if(uid===profile.uid){toast(t('cannotDelete'));return;}
   if(!confirm(t('confirmDelete')))return;
-  users=users.filter(x=>x.username!==name);saveUsers();renderUsers();toast(t('userDeleted'));
+  try{await deleteDoc(doc(db,'users',uid));toast(t('userDeleted'));}catch(e){toast(errText(e));}
 }
-function resetUser(name){
-  const p=prompt(t('resetPrompt'));
-  if(p===null)return;
-  if(!p.trim()){toast(t('fillFields'));return;}
-  const u=users.find(x=>x.username===name);u.password=p;saveUsers();toast(t('resetDone'));
+async function addUser(){
+  const u=$('newUser').value.trim(),p=$('newPass').value,r=$('newRole').value;
+  if(!u||!p){toast(t('fillFields'));return;}
+  if(!validUser(u)){toast(t('badUser'));return;}
+  if(p.length<6){toast(t('passShort'));return;}
+  const sec=initializeApp(firebaseConfig,'secondary-'+Date.now());
+  try{
+    const sa=getAuth(sec),sdb=getFirestore(sec);
+    const cred=await createUserWithEmailAndPassword(sa,toEmail(u),p);
+    await setDoc(doc(sdb,'users',cred.user.uid),{username:u.toLowerCase(),role:'user',approved:false,createdAt:serverTimestamp()});
+    await signOut(sa);
+    await updateDoc(doc(db,'users',cred.user.uid),{role:r,approved:true});
+    $('newUser').value='';$('newPass').value='';
+    toast(t('userAdded'));
+  }catch(e){console.error(e);toast(errText(e));}
+  finally{try{await deleteApp(sec);}catch(_){}}
 }
-function changePassword(){
-  const cur=document.getElementById('curPass').value;
-  const np=document.getElementById('chgPass').value;
+async function changePassword(){
+  const cur=$('curPass').value,np=$('chgPass').value;
   if(!cur||!np){toast(t('fillFields'));return;}
-  if(currentUser.password!==cur){toast(t('wrongPass'));return;}
-  currentUser.password=np;
-  const idx=users.findIndex(x=>x.username===currentUser.username);users[idx].password=np;saveUsers();
-  document.getElementById('curPass').value='';document.getElementById('chgPass').value='';
-  toast(t('passChanged'));
+  if(np.length<6){toast(t('passShort'));return;}
+  try{
+    const u=auth.currentUser;
+    await reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,cur));
+    await updatePassword(u,np);
+    $('curPass').value='';$('chgPass').value='';toast(t('passChanged'));
+  }catch(e){toast(e.code==='auth/invalid-credential'||e.code==='auth/wrong-password'?t('wrongPass'):errText(e));}
 }
 
-// Language
-function toggleLang(){lang=lang==='ar'?'en':'ar';localStorage.setItem(LANGKEY,lang);applyLang();if(currentUser)showApp();}
+function toggleLang(){lang=lang==='ar'?'en':'ar';localStorage.setItem(LANGKEY,lang);applyLang();render();renderUsers();}
 function applyLang(){
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
   document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
   document.querySelectorAll('[data-i18n-ph]').forEach(el=>el.placeholder=t(el.dataset.i18nPh));
-  document.getElementById('authTitle').textContent=t('loginTitle');
-  document.getElementById('authSub').textContent=t('loginSub');
-  document.getElementById('lblUser').textContent=t('username');
-  document.getElementById('lblPass').textContent=t('password');
-  document.getElementById('loginBtn').textContent=t('loginBtn');
-  document.getElementById('tabLogin').textContent=t('loginTab');
-  document.getElementById('tabRegister').textContent=t('registerTab');
-  document.getElementById('lblRegUser').textContent=t('regUser');
-  document.getElementById('lblRegPass').textContent=t('regPass');
-  document.getElementById('lblRegPass2').textContent=t('regPass2');
-  document.getElementById('registerBtn').textContent=t('createBtn');
-  document.getElementById('firstAdminNote').textContent=t('firstAdminNote');
-  document.getElementById('langBtn').textContent=lang==='ar'?'English':'العربية';
-  document.getElementById('authLangBtn').textContent=lang==='ar'?'English':'العربية';
+  const set=(id,k)=>{const e=$(id);if(e)e.textContent=t(k);};
+  set('authTitle','loginTitle');set('authSub','loginSub');set('lblUser','username');set('lblPass','password');set('loginBtn','loginBtn');
+  set('tabLogin','loginTab');set('tabRegister','registerTab');set('lblRegUser','regUser');set('lblRegPass','regPass');set('lblRegPass2','regPass2');
+  set('registerBtn','createBtn');set('firstAdminNote','firstAdminNote');
+  $('langBtn').textContent=lang==='ar'?'English':'العربية';
+  $('authLangBtn').textContent=lang==='ar'?'English':'العربية';
   const foot=document.querySelector('footer div:first-child');if(foot)foot.textContent=t('copyright');
-  if(currentUser)document.getElementById('welcome').textContent=t('welcome')+'، '+currentUser.username+(currentUser.role==='admin'?' ('+t('mainAdmin')+')':'');
+  if(profile)$('welcome').textContent=t('welcome')+'، '+profile.username+(profile.role==='admin'?' ('+t('mainAdmin')+')':'');
 }
 
-// Backup
 function exportData(){
-  const blob=new Blob([JSON.stringify(lockers,null,2)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify(allLockers(),null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download='lockers_'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);
 }
 function importData(e){
   const file=e.target.files[0];if(!file)return;
-  const reader=new FileReader();
-  reader.onload=ev=>{try{
-    const data=JSON.parse(ev.target.result);
-    if(Array.isArray(data)&&data.length){lockers=data;save();render();toast(t('imported'));}
-    else toast(t('invalidFile'));
-  }catch{toast(t('importError'));}};
-  reader.readAsText(file);e.target.value='';
+  const r=new FileReader();
+  r.onload=async ev=>{
+    try{
+      const data=JSON.parse(ev.target.result);
+      if(!Array.isArray(data)||!data.length){toast(t('invalidFile'));return;}
+      const b=writeBatch(db);let n=0;
+      data.forEach(x=>{
+        const id=Number(x.id);
+        if(!Number.isInteger(id)||id<1||id>82)return;
+        b.set(doc(db,'lockers',String(id)),{id,type:['large','small'].includes(x.type)?x.type:'',status:['available','occupied','maintenance'].includes(x.status)?x.status:'available',name:String(x.name||''),empId:String(x.empId||''),dept:String(x.dept||''),date:String(x.date||''),notes:String(x.notes||''),updatedBy:profile.username,updatedAt:serverTimestamp()},{merge:true});n++;
+      });
+      if(!n){toast(t('invalidFile'));return;}
+      await b.commit();toast(t('imported'));
+    }catch(err){console.error(err);toast(t('importError'));}
+  };
+  r.readAsText(file);e.target.value='';
 }
 
-document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
-document.getElementById('settingsModal').addEventListener('click',e=>{if(e.target.id==='settingsModal')closeSettings();});
+Object.assign(window,{toggleLang,toggleAuthTab,login,registerUser,logout,exportData,importData,openSettings,closeSettings,switchTab,addUser,changePassword,openModal,closeModal,saveLocker,render,approveUser,rejectUser,deleteUser});
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
+$('settingsModal').addEventListener('click',e=>{if(e.target.id==='settingsModal')closeSettings();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeSettings();}});
-init();
+applyLang();
+setTimeout(()=>{$('boot').style.display='none';},4000);
 </script>
 </body>
 </html>
